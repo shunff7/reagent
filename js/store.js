@@ -470,16 +470,6 @@
 
     /* ---------- 云同步 ---------- */
     cloudConfig: function () {
-      // 显示姓名：以 config.js 的 names 为准（已登录的老会话也会跟着改）
-      if (cfg.names) {
-        (this.data.users || []).forEach(function (u) {
-          if (cfg.names[u.username] && u.name !== cfg.names[u.username]) {
-            u.name = cfg.names[u.username];
-            changed = true;
-          }
-        });
-        if (this._mem && cfg.names[this._mem.username]) this._mem.name = cfg.names[this._mem.username];
-      }
       var s = this.data.settings || (this.data.settings = {});
       if (!s.cloud) s.cloud = { provider: 'supabase', url: '', key: '', env: '', enabled: false, lastSync: 0, auto: true };
       return s.cloud;
