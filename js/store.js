@@ -222,6 +222,16 @@
       // 写入方式每次都以 config.js 为准（老设备之前没这项，会一直是 undefined）
       if (cfg.writeMode && c.writeMode !== cfg.writeMode) { c.writeMode = cfg.writeMode; changed = true; }
       if (cfg.fn && c.fn !== cfg.fn) { c.fn = cfg.fn; changed = true; }
+      // 显示姓名：以 config.js 的 names 为准（已登录的老会话也会跟着改）
+      if (cfg.names) {
+        (this.data.users || []).forEach(function (u) {
+          if (cfg.names[u.username] && u.name !== cfg.names[u.username]) {
+            u.name = cfg.names[u.username];
+            changed = true;
+          }
+        });
+        if (this._mem && cfg.names[this._mem.username]) this._mem.name = cfg.names[this._mem.username];
+      }
       var s = this.data.settings || (this.data.settings = {});
       if (cfg.baseUrl && !s.baseUrl) { s.baseUrl = cfg.baseUrl; changed = true; }
       if (cfg.org && !s.org) { s.org = cfg.org; changed = true; }
@@ -391,17 +401,20 @@
       var cfg = global.LAB_CONFIG || {};
       var admins = cfg.admins && cfg.admins.length ? cfg.admins : ['admin'];
       var role = admins.indexOf(u.username) >= 0 ? 'admin' : 'member';
+      var displayName = (cfg.names && cfg.names[u.username]) || u.name || u.username;
       var local = this.data.users.filter(function (x) { return x.username === u.username; })[0];
       if (!local) {
         local = {
-          id: uid('u'), username: u.username, name: u.name || u.username, role: role,
+          id: uid('u'), username: u.username, name: displayName, role: role,
           salt: '', pwdHash: '', createdAt: iso()
         };
         this.data.users.push(local);
         this.save();
-      } else if (local.role !== role) {
-        local.role = role;   // 以 config.js 的 admins 名单为准
-        this.save();
+      } else {
+        var dirty = false;
+        if (local.role !== role) { local.role = role; dirty = true; }          // 以 config.js 的 admins 为准
+        if (local.name !== displayName) { local.name = displayName; dirty = true; } // 以 config.js 的 names 为准
+        if (dirty) this.save();
       }
       this.setSession(local, keep !== false);
       this.log('登录', local.name, '云账号');
@@ -457,6 +470,16 @@
 
     /* ---------- 云同步 ---------- */
     cloudConfig: function () {
+      // 显示姓名：以 config.js 的 names 为准（已登录的老会话也会跟着改）
+      if (cfg.names) {
+        (this.data.users || []).forEach(function (u) {
+          if (cfg.names[u.username] && u.name !== cfg.names[u.username]) {
+            u.name = cfg.names[u.username];
+            changed = true;
+          }
+        });
+        if (this._mem && cfg.names[this._mem.username]) this._mem.name = cfg.names[this._mem.username];
+      }
       var s = this.data.settings || (this.data.settings = {});
       if (!s.cloud) s.cloud = { provider: 'supabase', url: '', key: '', env: '', enabled: false, lastSync: 0, auto: true };
       return s.cloud;
