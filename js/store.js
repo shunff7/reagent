@@ -131,6 +131,19 @@
     };
   }
 
+  /* 空数据：已配置云同步的新设备用它，避免把演示数据推到云端 */
+  function buildEmpty() {
+    return {
+      version: 1,
+      settings: {
+        org: '化学实验教学中心 · 试剂查询',
+        baseUrl: '',
+        cloud: { provider: '', url: '', key: '', env: '', enabled: false, lastSync: 0, auto: true }
+      },
+      users: [], cabinets: [], reagents: [], logs: []
+    };
+  }
+
   /* ---------- Store ---------- */
   var Store = {
     data: null,
@@ -144,7 +157,9 @@
       var self = this;
       var ready;
       if (!this.data) {
-        this.data = buildSeed();
+        var lc = global.LAB_CONFIG || {};
+        var cloudReady = !!(lc.env || (lc.url && lc.key));
+        this.data = cloudReady ? buildEmpty() : buildSeed();
         ready = this._seedUsers();
       } else if (!this.data.users || !this.data.users.length) {
         ready = this._seedUsers();
