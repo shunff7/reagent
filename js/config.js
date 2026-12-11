@@ -8,7 +8,7 @@ window.LAB_CONFIG = {
   provider: 'supabase',
 
   /* Supabase 项目 */
-  url: 'https://huyhgglhxmsdafahspp.supabase.co',
+  url: 'https://huqyhgglhxmsdafahspp.supabase.co',
   key: 'sb_publishable_9fXt5Qsngk7QaZdgV-nfOA_wA8FM5Q1',   // Publishable key（可公开）
   authDomain: 'lab.local',   // 登录时 admin → admin@lab.local
 

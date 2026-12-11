@@ -288,13 +288,10 @@
       var job = useCloudAuth
         ? Cloud.login(user, pwd).then(function (r) { return Store.loginWithCloud(r.user, keep.checked); })
           .catch(function (e) {
-            // 云函数/账号服务调不通（策略/网络）时，退回本地校验，保证本机能登进去
-            var m = (e && e.message) || '';
-            if (/账号或密码不正确|UNAUTHORIZED|邮箱/.test(m)) throw e;
-            return Store.login(user, pwd, keep.checked).then(function (me) {
-              toast('云服务暂不可用，已用本地账号登录', 'warn');
-              return me;
-            });
+            // 云登录失败时把真实原因显示出来（不再静默退回本地，否则看不出问题）
+            var m = (e && e.message) || '登录失败';
+            if (/账号或密码不正确/.test(m)) throw e;
+            throw new Error('云登录失败：' + m);
           })
         : Store.login(user, pwd, keep.checked);
       job.then(function (me) {

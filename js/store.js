@@ -194,6 +194,19 @@
           changed = true;
         }
       }
+      // 部署配置指定了腾讯云环境时，以 config.js 为准（用于临时切回老库取数据）
+      if (cfg.provider === 'cloudbase' && cfg.env) {
+        if (c.provider !== 'cloudbase' || c.env !== cfg.env) {
+          c.provider = 'cloudbase';
+          c.env = cfg.env;
+          c.region = cfg.region || 'ap-shanghai';
+          if (cfg.key) c.key = cfg.key;
+          c.url = '';
+          c.enabled = true;
+          c.lastSync = 0;
+          changed = true;
+        }
+      }
       // 部署配置指定了 Supabase 地址时，以 config.js 为准（用于从腾讯云整体切过来）
       if (cfg.provider === 'supabase' && cfg.url && cfg.key) {
         if (c.provider !== 'supabase' || c.url !== cfg.url || c.key !== cfg.key) {
