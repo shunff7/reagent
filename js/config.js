@@ -15,6 +15,12 @@ window.LAB_CONFIG = {
   /* 管理员名单：只有这里的账号能看到云配置/导入/删柜位等管理功能 */
   admins: ['admin'],
 
+  /* 显示姓名：key 是登录账号，改了之后所有设备统一生效 */
+  names: {
+    admin: '顺风风',
+    liuzizhuo: '刘师姐'
+  },
+
   /* 腾讯云开发（备用，不填即可） */
   env: '',
   region: 'ap-shanghai',
