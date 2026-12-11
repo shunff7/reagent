@@ -12,6 +12,9 @@ window.LAB_CONFIG = {
   key: 'sb_publishable_9fXt5Qsngk7QaZdgV-nfOA_wA8FM5Q1',   // Publishable key（可公开）
   authDomain: 'lab.local',   // 登录时 admin → admin@lab.local
 
+  /* 管理员名单：只有这里的账号能看到云配置/导入/删柜位等管理功能 */
+  admins: ['admin'],
+
   /* 腾讯云开发（备用，不填即可） */
   env: '',
   region: 'ap-shanghai',
@@ -20,7 +23,7 @@ window.LAB_CONFIG = {
   fn: 'sync',
 
   /* 二维码里写的地址（静态托管域名） */
-  baseUrl: 'https://competent-beaver-d9e5ttu43af1828-1557010852.tcloudbaseapp.com',
+  baseUrl: 'https://shunff7.github.io/reagent',
 
   /* 页面标题旁的实验室名称（留空用默认） */
   org: ''

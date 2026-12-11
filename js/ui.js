@@ -248,18 +248,21 @@
 
   /* ============ 登录 ============ */
   UI.login = function (params) {
+    var cc = (Cloud && Cloud.cfg) ? Cloud.cfg() : {};
+    var cloudAuth = Cloud && Cloud.enabled && Cloud.enabled() && cc.provider === 'supabase';
     return '<div class="login-wrap"><div class="card pad" style="width:100%;max-width:380px">' +
       '<div style="text-align:center;margin-bottom:16px">' +
       '<div class="brand-mark" style="width:48px;height:48px;border-radius:15px;font-size:21px;margin:0 auto 10px">试</div>' +
       '<h1 style="font-size:19px">登录后修改数据</h1>' +
       '<div class="tip" style="font-size:12.5px;color:var(--muted);margin-top:4px">查询不需要登录，加减数量、录入时需要</div></div>' +
       '<div class="form">' +
-      '<div class="field"><label>账号</label><input id="lu" type="text" autocapitalize="off" autocorrect="off" placeholder="admin"></div>' +
+      '<div class="field"><label>账号</label><input id="lu" type="text" autocapitalize="off" autocorrect="off" placeholder="账号"></div>' +
       '<div class="field"><label>密码</label><input id="lp" type="password" placeholder="••••••"></div>' +
       '<label class="check" id="keepBox" style="min-height:42px"><input type="checkbox" id="keep" checked>在这台手机上保持登录 30 天</label>' +
       '<button class="btn primary block" id="loginBtn">登录</button>' +
       '<div id="loginErr" style="color:var(--red);font-size:12.5px;min-height:17px;text-align:center"></div>' +
-      '<div style="text-align:center;font-size:11.5px;color:var(--muted)">演示账号 admin / admin123</div>' +
+      (cloudAuth ? '<div style="text-align:center;font-size:11.5px;color:var(--muted)">账号由管理员分配，忘了密码找管理员</div>'
+        : '<div style="text-align:center;font-size:11.5px;color:var(--muted)">演示账号 admin / admin123</div>') +
       '</div></div></div>';
   };
 
@@ -1072,53 +1075,54 @@
   UI.admin = function () {
     var me = Store.me();
     var st = Store.stats();
+    var isAdmin = !!me && me.role === 'admin';
     return '<div class="page-head"><div><div class="eyebrow">管理</div><h1>设置</h1></div></div>' +
 
       '<div class="card pad" style="display:flex;align-items:center;gap:12px">' +
       '<div style="width:44px;height:44px;border-radius:50%;background:var(--brand-l);color:var(--brand-d);display:grid;place-items:center;font-weight:700;font-size:16px">' +
       esc(String(me.name).slice(0, 1)) + '</div>' +
       '<div style="flex:1"><div style="font-weight:700">' + esc(me.name) + '</div>' +
-      '<div style="font-size:12px;color:var(--muted)">' + esc(me.username) + ' · ' + (me.role === 'admin' ? '管理员' : '成员') + '</div></div>' +
+      '<div style="font-size:12px;color:var(--muted)">' + esc(me.username) + ' · ' + (isAdmin ? '管理员' : '成员') + '</div></div>' +
       '<button class="btn sm" id="btnLogout">退出</button></div>' +
 
-      '<div class="card pad" style="margin-top:12px">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
-      '<b style="font-size:14.5px">二维码标签</b><a class="btn sm" href="#/labels">' + ic('printer', 15) + ' 打印</a></div>' +
-      '<div style="font-size:12.5px;color:var(--muted)">打印后贴在柜门上，微信「扫一扫」即可打开该柜的试剂清单。</div>' +
-      '<div class="field" style="margin-top:10px"><label style="font-size:12px">二维码里的服务地址</label>' +
-      '<input type="text" id="setBase" placeholder="http://192.168.1.20:8080" value="' + esc(Store.data.settings.baseUrl || '') + '">' +
-      '<div class="tip">手机要能访问这个地址；填局域网 IP，手机连同一 Wi-Fi 即可。</div></div>' +
-      '<button class="btn sm primary" id="saveBase" style="margin-top:10px">保存地址</button></div>' +
+      (isAdmin ? '<div class="card pad" style="margin-top:12px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<b style="font-size:14.5px">二维码标签</b><a class="btn sm" href="#/labels">' + ic('printer', 15) + ' 打印</a></div>' +
+        '<div style="font-size:12.5px;color:var(--muted)">打印后贴在柜门上，微信「扫一扫」即可打开该柜的试剂清单。</div>' +
+        '<div class="field" style="margin-top:10px"><label style="font-size:12px">二维码里的服务地址</label>' +
+        '<input type="text" id="setBase" placeholder="http://192.168.1.20:8080" value="' + esc(Store.data.settings.baseUrl || '') + '">' +
+        '<div class="tip">手机要能访问这个地址；填局域网 IP，手机连同一 Wi-Fi 即可。</div></div>' +
+        '<button class="btn sm primary" id="saveBase" style="margin-top:10px">保存地址</button></div>' : '') +
 
-      cloudCardHTML() +
+      (isAdmin ? cloudCardHTML() : '') +
 
       '<div class="card pad" style="margin-top:12px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:14.5px">柜位</b>' +
-      '<button class="btn sm" id="btnAddCab">' + ic('plus', 14) + ' 新增</button></div>' +
+      (isAdmin ? '<button class="btn sm" id="btnAddCab">' + ic('plus', 14) + ' 新增</button>' : '') + '</div>' +
       '<div class="rlist">' + Store.cabinets().map(function (c) {
         var n = Store.byCabinet(c.id).length;
         return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px">' +
           '<div style="flex:1;min-width:0"><div style="font-weight:650;font-size:14px"><span class="cab-code">' + esc(c.code) + '</span> ' + esc(c.name) + '</div>' +
           '<div style="font-size:11.5px;color:var(--muted);margin-top:2px">' + (c.layers || []).length + ' 层 · ' + n + ' 种</div></div>' +
-          '<button class="btn sm" data-qr="' + c.id + '">标签</button>' +
-          (me.role === 'admin' ? '<button class="btn sm danger" data-delcab="' + c.id + '">删</button>' : '') + '</div>';
+          (isAdmin ? '<button class="btn sm" data-qr="' + c.id + '">标签</button>' +
+            '<button class="btn sm danger" data-delcab="' + c.id + '">删</button>' : '') + '</div>';
       }).join('') + '</div></div>' +
 
-      '<div class="card pad" style="margin-top:12px">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:14.5px">账号</b>' +
-      (me.role === 'admin' ? '<button class="btn sm" id="btnAddUser">' + ic('plus', 14) + ' 添加</button>' : '') + '</div>' +
-      '<div class="rlist">' + Store.users().map(function (u) {
-        return '<div style="display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--line)">' +
-          '<div style="flex:1;font-size:14px">' + esc(u.name) + ' <span style="font-size:12px;color:var(--muted)">' + esc(u.username) + '</span></div>' +
-          '<span class="chip ' + (u.role === 'admin' ? 'brand' : '') + '">' + (u.role === 'admin' ? '管理员' : '成员') + '</span></div>';
-      }).join('') + '</div></div>' +
+      (isAdmin ? '<div class="card pad" style="margin-top:12px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:14.5px">账号</b>' +
+        '<button class="btn sm" id="btnAddUser">' + ic('plus', 14) + ' 添加</button></div>' +
+        '<div class="rlist">' + Store.users().map(function (u) {
+          return '<div style="display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--line)">' +
+            '<div style="flex:1;font-size:14px">' + esc(u.name) + ' <span style="font-size:12px;color:var(--muted)">' + esc(u.username) + '</span></div>' +
+            '<span class="chip ' + (u.role === 'admin' ? 'brand' : '') + '">' + (u.role === 'admin' ? '管理员' : '成员') + '</span></div>';
+        }).join('') + '</div></div>' : '') +
 
       '<div class="card pad" style="margin-top:12px">' +
       '<b style="font-size:14.5px">数据</b>' +
-      '<div style="font-size:12.5px;color:var(--muted);margin:6px 0 10px">数据存在这台手机的浏览器里（' + st.reagents + ' 种试剂）。换手机或清理缓存前请先导出备份。</div>' +
+      '<div style="font-size:12.5px;color:var(--muted);margin:6px 0 10px">本机缓存 ' + st.reagents + ' 种试剂；云端为准。换手机或清理缓存前请先导出备份。</div>' +
       '<div class="inline"><button class="btn sm" id="btnExport">导出备份</button>' +
-      '<button class="btn sm" id="btnImport">导入</button>' +
-      '<button class="btn sm danger" id="btnReset">恢复演示</button>' +
+      (isAdmin ? '<button class="btn sm" id="btnImport">导入</button>' +
+        '<button class="btn sm danger" id="btnReset">恢复演示</button>' : '') +
       '<input type="file" id="importFile" accept="application/json" hidden></div></div>' +
 
       '<div style="text-align:center;margin-top:16px;font-size:11.5px;color:var(--muted)">' +
@@ -1187,17 +1191,27 @@
 
   function bindAdmin() {
     var me = Store.me();
+    var isAdmin = !!me && me.role === 'admin';
+    function on(sel, fn) { var el = $(sel); if (el) fn(el); }
     bindCloud();
-    $('#btnLogout').onclick = function () {
-      Store.logout();
-      toast('已退出');
-      location.hash = '#/login?next=' + encodeURIComponent('#/');
-    };
-    $('#saveBase').onclick = function () {
-      Store.data.settings.baseUrl = ($('#setBase').value || '').trim();
-      Store.save();
-      toast('已保存，请重新打印标签', 'ok');
-    };
+    on('#btnLogout', function (el) {
+      el.onclick = function () {
+        Store.logout();
+        toast('已退出');
+        location.hash = '#/login?next=' + encodeURIComponent('#/');
+      };
+    });
+
+    /* ---- 以下仅管理员可见（成员页面里这些元素不存在，全部用 on() 包一层） ---- */
+    if (isAdmin) {
+      on('#saveBase', function (el) {
+        el.onclick = function () {
+          Store.data.settings.baseUrl = ($('#setBase').value || '').trim();
+          Store.save();
+          toast('已保存，请重新打印标签', 'ok');
+        };
+      });
+    }
     $$('[data-qr]').forEach(function (b) {
       b.onclick = function () { openCabTag(b.getAttribute('data-qr')); };
     });
@@ -1212,68 +1226,79 @@
         App.refresh();
       };
     });
-    $('#btnAddCab').onclick = function () {
-      openSheet('新增柜位', '<div class="form">' +
-        '<div class="field"><label>柜号 <span class="req">*</span></label><input id="ncCode" placeholder="A-03"></div>' +
-        '<div class="field"><label>名称 <span class="req">*</span></label><input id="ncName" placeholder="有机试剂柜（二）"></div>' +
-        '<div class="field"><label>位置</label><input id="ncLoc" placeholder="主实验楼 3-101 · 南墙"></div>' +
-        '<div class="field"><label>层数</label><input id="ncLayers" type="number" min="1" max="12" value="3"></div>' +
-        '<button class="btn primary block" id="ncOk">创建</button></div>', function (body, close) {
-          $('#ncOk', body).onclick = function () {
-            var code = ($('#ncCode', body).value || '').trim().toUpperCase();
-            var name = ($('#ncName', body).value || '').trim();
-            if (!code || !name) { toast('柜号和名称必填', 'err'); return; }
-            if (Store.cabinetByCode(code)) { toast('柜号已存在', 'err'); return; }
-            var n = Math.max(1, Math.min(12, parseInt($('#ncLayers', body).value, 10) || 3));
-            var layers = []; for (var i = 1; i <= n; i++) layers.push(i);
-            Store.addCabinet({ code: code, name: name, location: $('#ncLoc', body).value, layers: layers });
-            close(); toast('已创建 ' + code, 'ok'); App.refresh();
-          };
-        });
-    };
-    var bu = $('#btnAddUser');
-    if (bu) bu.onclick = function () {
-      openSheet('添加成员', '<div class="form">' +
-        '<div class="field"><label>姓名</label><input id="nuName"></div>' +
-        '<div class="field"><label>账号（拼音）</label><input id="nuUser" autocapitalize="off"></div>' +
-        '<div class="field"><label>初始密码</label><input id="nuPwd" value="lab123"></div>' +
-        '<div class="field"><label>角色</label><select id="nuRole"><option value="member">成员</option><option value="admin">管理员</option></select></div>' +
-        '<button class="btn primary block" id="nuOk">创建</button></div>', function (body, close) {
-          $('#nuOk', body).onclick = function () {
-            var name = ($('#nuName', body).value || '').trim();
-            var user = ($('#nuUser', body).value || '').trim();
-            var pwd = ($('#nuPwd', body).value || '').trim();
-            if (!name || !user || !pwd) { toast('请填写完整', 'err'); return; }
-            if (Store.users().some(function (x) { return x.username === user; })) { toast('账号已存在', 'err'); return; }
-            Store.addUser({ name: name, username: user, pwd: pwd, role: $('#nuRole', body).value }).then(function () {
-              close(); toast('已创建 ' + user, 'ok'); App.refresh();
-            });
-          };
-        });
-    };
-    $('#btnExport').onclick = function () {
-      var blob = new Blob([Store.exportJSON()], { type: 'application/json' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'reagent-backup-' + Store.iso() + '.json';
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-      toast('已导出备份', 'ok');
-    };
-    $('#btnImport').onclick = function () { $('#importFile').click(); };
-    $('#importFile').onchange = function (e) {
-      var f = e.target.files && e.target.files[0]; if (!f) return;
-      var rd = new FileReader();
-      rd.onload = function () {
-        try { Store.importJSON(rd.result); toast('导入成功', 'ok'); location.hash = '#/'; App.refresh(); }
-        catch (err) { toast('导入失败：' + err.message, 'err'); }
+    on('#btnAddCab', function (el) {
+      el.onclick = function () {
+        openSheet('新增柜位', '<div class="form">' +
+          '<div class="field"><label>柜号 <span class="req">*</span></label><input id="ncCode" placeholder="A-03"></div>' +
+          '<div class="field"><label>名称 <span class="req">*</span></label><input id="ncName" placeholder="有机试剂柜（二）"></div>' +
+          '<div class="field"><label>位置</label><input id="ncLoc" placeholder="主实验楼 3-101 · 南墙"></div>' +
+          '<div class="field"><label>层数</label><input id="ncLayers" type="number" min="1" max="12" value="3"></div>' +
+          '<button class="btn primary block" id="ncOk">创建</button></div>', function (body, close) {
+            $('#ncOk', body).onclick = function () {
+              var code = ($('#ncCode', body).value || '').trim().toUpperCase();
+              var name = ($('#ncName', body).value || '').trim();
+              if (!code || !name) { toast('柜号和名称必填', 'err'); return; }
+              if (Store.cabinetByCode(code)) { toast('柜号已存在', 'err'); return; }
+              var n = Math.max(1, Math.min(12, parseInt($('#ncLayers', body).value, 10) || 3));
+              var layers = []; for (var i = 1; i <= n; i++) layers.push(i);
+              Store.addCabinet({ code: code, name: name, location: $('#ncLoc', body).value, layers: layers });
+              close(); toast('已创建 ' + code, 'ok'); App.refresh();
+            };
+          });
       };
-      rd.readAsText(f);
-    };
-    $('#btnReset').onclick = function () {
-      if (!confirm('恢复演示数据？当前试剂与记录会被覆盖。')) return;
-      Store.reset().then(function () { toast('已恢复', 'ok'); location.hash = '#/'; App.refresh(); });
-    };
+    });
+    on('#btnAddUser', function (el) {
+      el.onclick = function () {
+        openSheet('添加成员', '<div class="form">' +
+          '<div class="field"><label>姓名</label><input id="nuName"></div>' +
+          '<div class="field"><label>账号（拼音）</label><input id="nuUser" autocapitalize="off"></div>' +
+          '<div class="field"><label>初始密码</label><input id="nuPwd" value="lab123"></div>' +
+          '<div class="field"><label>角色</label><select id="nuRole"><option value="member">成员</option><option value="admin">管理员</option></select></div>' +
+          '<button class="btn primary block" id="nuOk">创建</button></div>', function (body, close) {
+            $('#nuOk', body).onclick = function () {
+              var name = ($('#nuName', body).value || '').trim();
+              var user = ($('#nuUser', body).value || '').trim();
+              var pwd = ($('#nuPwd', body).value || '').trim();
+              if (!name || !user || !pwd) { toast('请填写完整', 'err'); return; }
+              if (Store.users().some(function (x) { return x.username === user; })) { toast('账号已存在', 'err'); return; }
+              Store.addUser({ name: name, username: user, pwd: pwd, role: $('#nuRole', body).value }).then(function () {
+                close(); toast('已创建 ' + user, 'ok'); App.refresh();
+              });
+            };
+          });
+      };
+    });
+    on('#btnExport', function (el) {
+      el.onclick = function () {
+        var blob = new Blob([Store.exportJSON()], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'reagent-backup-' + Store.iso() + '.json';
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+        toast('已导出备份', 'ok');
+      };
+    });
+    on('#btnImport', function (el) {
+      el.onclick = function () { var f = $('#importFile'); if (f) f.click(); };
+    });
+    on('#importFile', function (el) {
+      el.onchange = function (e) {
+        var f = e.target.files && e.target.files[0]; if (!f) return;
+        var rd = new FileReader();
+        rd.onload = function () {
+          try { Store.importJSON(rd.result); toast('导入成功', 'ok'); location.hash = '#/'; App.refresh(); }
+          catch (err) { toast('导入失败：' + err.message, 'err'); }
+        };
+        rd.readAsText(f);
+      };
+    });
+    on('#btnReset', function (el) {
+      el.onclick = function () {
+        if (!confirm('恢复演示数据？当前试剂与记录会被覆盖。')) return;
+        Store.reset().then(function () { toast('已恢复', 'ok'); location.hash = '#/'; App.refresh(); });
+      };
+    });
   }
 
   function openCabTag(id) {

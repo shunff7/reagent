@@ -386,19 +386,25 @@
       });
     },
 
-    /** 云函数校验通过后，用返回的账号信息建立本地会话 */
+    /** 云函数/云账号校验通过后，用返回的账号信息建立本地会话 */
     loginWithCloud: function (u, keep) {
+      var cfg = global.LAB_CONFIG || {};
+      var admins = cfg.admins && cfg.admins.length ? cfg.admins : ['admin'];
+      var role = admins.indexOf(u.username) >= 0 ? 'admin' : 'member';
       var local = this.data.users.filter(function (x) { return x.username === u.username; })[0];
       if (!local) {
         local = {
-          id: uid('u'), username: u.username, name: u.name, role: u.role || 'member',
+          id: uid('u'), username: u.username, name: u.name || u.username, role: role,
           salt: '', pwdHash: '', createdAt: iso()
         };
         this.data.users.push(local);
         this.save();
+      } else if (local.role !== role) {
+        local.role = role;   // 以 config.js 的 admins 名单为准
+        this.save();
       }
       this.setSession(local, keep !== false);
-      this.log('登录', local.name, '云函数校验');
+      this.log('登录', local.name, '云账号');
       return local;
     },
     setSession: function (u, persist) {
