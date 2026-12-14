@@ -79,6 +79,53 @@
         return sess;
       });
     },
+    /** 用 refresh_token 换新 token（Supabase 的 access_token 默认 1 小时就过期） */
+    _refreshPromise: null,
+    refresh: function (c) {
+      var self = this;
+      if (this._refreshPromise) return this._refreshPromise;   // 同一时刻只刷新一次，避免 refresh_token 轮换冲突
+      var s = this.session();
+      if (!s || !s.refresh_token) return Promise.reject(new Error('UNAUTHORIZED'));
+      var root = String(c.url || '').replace(/\/+$/, '');
+      var job = withTimeout(fetch(root + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { apikey: c.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: s.refresh_token })
+      }), 15000).then(function (res) {
+        return res.json().then(function (j) {
+          if (!res.ok || !j.access_token) {
+            supabase.setSession(null);
+            throw new Error('UNAUTHORIZED');
+          }
+          var ns = {
+            access_token: j.access_token,
+            refresh_token: j.refresh_token || s.refresh_token,
+            exp: Date.now() + ((j.expires_in || 3600) - 60) * 1000,
+            email: s.email
+          };
+          supabase.setSession(ns);
+          return ns;
+        });
+      });
+      this._refreshPromise = job;
+      var clear = function () { self._refreshPromise = null; };
+      job.then(clear, clear);
+      return job;
+    },
+    /** 登录令牌当前状态（给设置页显示用） */
+    authState: function () {
+      var s = this.session();
+      if (!s || !s.access_token) return { state: 'none', exp: 0 };
+      if (s.exp && Date.now() < s.exp) return { state: 'valid', exp: s.exp };
+      return { state: 'expired', exp: s.exp || 0 };
+    },
+    /** 有会话且没过期就直接用，快过期/已过期就自动续期 */
+    ensure: function (c) {
+      var s = this.session();
+      if (!s) return Promise.resolve(null);
+      if (s.exp && Date.now() < s.exp) return Promise.resolve(s);
+      return this.refresh(c);
+    },
     writeHeaders: function (c) {
       var s = this.session();
       var h = {
@@ -90,7 +137,9 @@
       return h;
     },
     pull: function (c) {
-      return withTimeout(fetch(this.base(c) + '?select=id,kind,data,updated_at', { headers: this.headers(c) }), 15000)
+      // 用查询参数传 apikey、只发简单请求：不触发 CORS 预检，微信内置浏览器里更稳
+      var url = this.base(c) + '?select=id,kind,data,updated_at&apikey=' + encodeURIComponent(c.key || '');
+      return withTimeout(fetch(url, { headers: { Accept: 'application/json' } }), 15000)
         .then(function (res) {
           if (res.status === 401 || res.status === 403) throw new Error('密钥不对（401/403），检查 anon key');
           if (res.status === 404) throw new Error('找不到 items 表，先执行建表 SQL');
@@ -100,26 +149,37 @@
         .then(function (rows) {
           if (!Array.isArray(rows)) throw new Error('返回格式不对，确认地址是 Supabase 项目 URL');
           return rows;
+        })
+        .catch(function (e) {
+          if (e && e.name === 'TypeError') {
+            throw new Error('连不上数据库（Failed to fetch）：微信里请点右上角「在浏览器中打开」');
+          }
+          throw e;
         });
     },
     push: function (c, rows) {
       var self = this;
       var chunks = [];
       for (var i = 0; i < rows.length; i += 200) chunks.push(rows.slice(i, i + 200));
-      return chunks.reduce(function (p, chunk) {
-        return p.then(function () {
-          return withTimeout(fetch(self.base(c) + '?on_conflict=id', {
-            method: 'POST',
-            headers: Object.assign(self.writeHeaders(c), { Prefer: 'resolution=merge-duplicates,return=minimal' }),
-            body: JSON.stringify(chunk)
-          }), 15000).then(function (res) {
-            if (res.status === 401 || res.status === 403) {
-              supabase.setSession(null);
-              throw new Error('UNAUTHORIZED');
-            }
-            if (!res.ok) throw new Error('上传失败 HTTP ' + res.status);
-          });
+      function send(chunk, retried) {
+        return withTimeout(fetch(self.base(c) + '?on_conflict=id', {
+          method: 'POST',
+          headers: Object.assign(self.writeHeaders(c), { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify(chunk)
+        }), 15000).then(function (res) {
+          if (res.status === 401) {
+            if (retried) { self.setSession(null); throw new Error('UNAUTHORIZED'); }
+            // 令牌刚好过期：刷新一次再重试
+            return self.refresh(c).then(function () { return send(chunk, true); }, function () {
+              self.setSession(null); throw new Error('UNAUTHORIZED');
+            });
+          }
+          if (res.status === 403) throw new Error('没有写入权限（检查数据库 RLS 策略）');
+          if (!res.ok) throw new Error('上传失败 HTTP ' + res.status);
         });
+      }
+      return chunks.reduce(function (p, chunk) {
+        return p.then(function () { return send(chunk, false); });
       }, Promise.resolve());
     },
     test: function (c) {
@@ -322,8 +382,15 @@
       });
     },
 
-    setStatus: function (state, msg) {
-      this.status = { state: state, msg: msg || '', at: Date.now() };
+    /** 当前登录令牌状态（设置页显示用） */
+    authState: function () {
+      try {
+        var p = this.provider();
+        return (p && p.authState) ? p.authState() : { state: 'na', exp: 0 };
+      } catch (e) { return { state: 'na', exp: 0 }; }
+    },
+
+    setStatus: function (state, msg) {      this.status = { state: state, msg: msg || '', at: Date.now() };
       this._listeners.forEach(function (fn) { try { fn(Cloud.status); } catch (e) { } });
     },
 
@@ -370,7 +437,10 @@
             ? ((changedRows.length || rows.length === 0) ? Store.syncRows() : [])
             : changedRows;
           if (!push.length) return { pulled: rows.length, pushed: 0 };
-          return p.push(c, push).then(function () { return { pulled: rows.length, pushed: push.length }; });
+          // 写入前先确认 token 还有效（过期就自动用 refresh_token 续期）
+          return (p.ensure ? p.ensure(c) : Promise.resolve())
+            .then(function () { return p.push(c, push); })
+            .then(function () { return { pulled: rows.length, pushed: push.length }; });
         })
         .then(function (r) {
           Store.setCloud({ lastSync: Date.now() });

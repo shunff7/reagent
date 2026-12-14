@@ -1058,7 +1058,23 @@
       '<div id="cloudMsg" style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6">' +
       esc(cfg.enabled ? (st.msg || '已配置，等待同步') : '未开启：数据只存在这台设备') +
       (cfg.lastSync ? '<br>上次同步：' + fmtDateTime(new Date(cfg.lastSync).toISOString()) : '') + '</div>' +
+      cloudDiagHTML() +
       '</div>';
+  }
+
+  function cloudDiagHTML() {
+    var cfg = Store.cloudConfig();
+    var a = (Cloud && Cloud.authState) ? Cloud.authState() : { state: 'na', exp: 0 };
+    var host = cfg.provider === 'supabase'
+      ? String(cfg.url || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+      : (cfg.env || '');
+    var tokenTxt = '';
+    if (a.state === 'valid') tokenTxt = '登录令牌有效 · 约 ' + Math.max(1, Math.round((a.exp - Date.now()) / 60000)) + ' 分钟后过期（会自动续期）';
+    else if (a.state === 'expired') tokenTxt = '登录令牌已过期（写入前会自动续期）';
+    else if (a.state === 'none') tokenTxt = '未登录数据库账号（只能查看，不能写入）';
+    return '<div style="font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.7">' +
+      '数据库：' + esc(host || '未设置') +
+      (tokenTxt ? '<br>' + esc(tokenTxt) : '') + '</div>';
   }
 
   function paintCloudStatus() {

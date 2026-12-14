@@ -2,6 +2,24 @@
 (function (global) {
   'use strict';
 
+  /* 兜底：脚本报错时不至于一直白屏，至少把错误写出来 */
+  global.addEventListener('error', function (e) {
+    try {
+      var boot = document.getElementById('boot');
+      if (boot && !boot.hidden) {
+        boot.innerHTML = '<div class="boot-logo">加载失败</div>' +
+          '<div class="boot-tip">' + String((e && e.message) || '脚本错误') + '</div>';
+      } else {
+        var view = document.getElementById('view');
+        if (view && !view.innerHTML.trim()) {
+          view.innerHTML = '<div class="card pad" style="margin:16px"><b>页面出错</b>' +
+            '<div style="font-size:13px;color:#6f8794;margin-top:8px">' +
+            String((e && e.message) || '脚本错误') + '<br>请刷新重试；仍不行请把本段文字发给管理员。</div></div>';
+        }
+      }
+    } catch (_) { }
+  });
+
   var Store = global.Store, UI = global.UI, Cloud = global.Cloud;
   var App = {};
 
