@@ -320,7 +320,7 @@
     addReagent: function (o) {
       var me = this.me();
       var r = Object.assign({
-        id: uid('r'), hazards: [], controlled: false, qty: 0, minQty: 1, unit: '瓶',
+        id: uid('r'), hazards: [], controlled: false, qty: 0, minQty: 0, unit: '瓶',
         alias: '', en: '', cas: '', formula: '', mw: '', spec: '', purity: '', brand: '', pos: '',
         note: '', photo: '', cid: '', smiles: '', inchiKey: '',
         updatedBy: me ? me.name : '访客', updatedAt: iso()
