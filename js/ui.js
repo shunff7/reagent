@@ -111,7 +111,19 @@
   }
 
   function cabOf(r) { return Store.cabinetById(r.cabinetId) || { code: '—', name: '未归档' }; }
-  function layerText(r) { return r.layer + ' 层' + (r.pos ? ' · ' + r.pos : ''); }
+  function layerLabel(c, l) {
+    if (c && c.layerLabels && c.layerLabels[String(l)]) return c.layerLabels[String(l)];
+    return l + ' 层';
+  }
+  function layerText(r) { return layerLabel(cabOf(r), r.layer) + (r.pos ? ' · ' + r.pos : ''); }
+  function layerSummary(c) {
+    var layers = (c && c.layers) || [];
+    var labels = (c && c.layerLabels) || {};
+    var plain = layers.filter(function (l) { return !labels[String(l)]; }).length;
+    var extra = layers.filter(function (l) { return labels[String(l)]; }).map(function (l) { return labels[String(l)]; });
+    if (!extra.length) return layers.length + ' 层';
+    return plain + ' 层 + ' + extra.join(' + ');
+  }
   function needLogin() {
     if (Store.me()) return true;
     toast('请先登录再修改数据', 'err');
@@ -186,7 +198,7 @@
       '<button class="chip click' + (state.layer === 'all' ? ' on' : '') + '" data-layer="all">全部 ' + all.length + '</button>' +
       layers.map(function (l) {
         var n = all.filter(function (r) { return String(r.layer) === String(l); }).length;
-        return '<button class="chip click' + (String(state.layer) === String(l) ? ' on' : '') + '" data-layer="' + l + '">' + l + ' 层 ' + n + '</button>';
+        return '<button class="chip click' + (String(state.layer) === String(l) ? ' on' : '') + '" data-layer="' + l + '">' + layerLabel(c, l) + ' ' + n + '</button>';
       }).join('') + '</div>';
   }
 
@@ -358,7 +370,7 @@
       '<div class="cab-main">' +
       '<span class="cab-code">' + esc(c.code) + '</span>' +
       '<div class="cab-name">' + esc(c.name) + '</div>' +
-      '<div class="cab-meta"><span><b>' + rs.length + '</b> 种</span><span><b>' + (c.layers || []).length + '</b> 层</span>' +
+      '<div class="cab-meta"><span><b>' + rs.length + '</b> 种</span><span><b>' + layerSummary(c) + '</b></span>' +
       (hz ? '<span style="color:#7c3aed">有毒有害 <b style="color:#7c3aed">' + hz + '</b></span>' : '') +
       (zero ? '<span style="color:var(--red)">缺货 <b style="color:var(--red)">' + zero + '</b></span>' : '') +
       '</div></div>' +
@@ -426,7 +438,7 @@
         var byLayer = {};
         rs.forEach(function (r) { (byLayer[r.layer] = byLayer[r.layer] || []).push(r); });
         box.innerHTML = Object.keys(byLayer).sort(function (a, b) { return a - b; }).map(function (l) {
-          return '<div class="layer-title"><span class="bar"></span>' + l + ' 层<span class="n">' + byLayer[l].length + ' 种</span></div>' +
+          return '<div class="layer-title"><span class="bar"></span>' + layerLabel(c, l) + '<span class="n">' + byLayer[l].length + ' 种</span></div>' +
             '<div class="rlist">' + byLayer[l].map(function (r) { return reagentRow(r, { hideCab: true }); }).join('') + '</div>';
         }).join('');
       } else {
@@ -771,7 +783,7 @@
       var c = Store.cabinetById(cabId);
       var layers = (c && c.layers) || [1, 2, 3];
       return layers.map(function (l) {
-        return '<option value="' + l + '"' + (String(sel) === String(l) ? ' selected' : '') + '>' + l + ' 层</option>';
+        return '<option value="' + l + '"' + (String(sel) === String(l) ? ' selected' : '') + '>' + layerLabel(c, l) + '</option>';
       }).join('');
     }
 
@@ -853,7 +865,7 @@
       var c = Store.cabinetById(this.value);
       var layers = (c && c.layers) || [1];
       $('#fLayer').innerHTML = layers.map(function (l) {
-        return '<option value="' + l + '">' + l + ' 层</option>';
+        return '<option value="' + l + '">' + layerLabel(c, l) + '</option>';
       }).join('');
     });
 
@@ -1119,7 +1131,7 @@
         var n = Store.byCabinet(c.id).length;
         return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px">' +
           '<div style="flex:1;min-width:0"><div style="font-weight:650;font-size:14px"><span class="cab-code">' + esc(c.code) + '</span> ' + esc(c.name) + '</div>' +
-          '<div style="font-size:11.5px;color:var(--muted);margin-top:2px">' + (c.layers || []).length + ' 层 · ' + n + ' 种</div></div>' +
+          '<div style="font-size:11.5px;color:var(--muted);margin-top:2px">' + layerSummary(c) + ' · ' + n + ' 种</div></div>' +
           (isAdmin ? '<button class="btn sm" data-qr="' + c.id + '">标签</button>' +
             '<button class="btn sm danger" data-delcab="' + c.id + '">删</button>' : '') + '</div>';
       }).join('') + '</div></div>' +
@@ -1342,7 +1354,7 @@
       '<div class="tag-txt"><div class="tag-code">' + esc(c.code) + '</div>' +
       '<div class="tag-name">' + esc(c.name) + '</div>' +
       '<div class="tag-sub">' + esc(c.location) + '</div>' +
-      '<div class="tag-sub">' + (c.layers || []).length + ' 层 · ' + rs.length + ' 种试剂</div>' +
+      '<div class="tag-sub">' + layerSummary(c) + ' · ' + rs.length + ' 种试剂</div>' +
       '<div class="tag-sub">微信扫一扫查看</div></div></div>';
   }
 
